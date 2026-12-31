@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <header>
+    <span class="dot" id="dot"></span>
+    <span class="title" id="provtitle">stockfish</span>
+    <span class="turn" id="turn"></span>
+    <span class="styletag" id="styletag" hidden></span>
+    <span class="savetag" id="savetag" hidden>defense</span>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab" data-tab="board">board</button>
+    <button class="tab" data-tab="engine">engine</button>
+    <button class="tab" data-tab="style">style</button>
+    <button class="tab" data-tab="view">view</button>
+  </nav>
+
+  <div class="tabpane" id="tab-board">
+    <div class="main">
+      <div class="boardwrap">
+        <div class="board" id="board"></div>
+        <svg class="arrow" id="arrow" viewBox="0 0 176 176" aria-hidden="true">
+          <polygon id="arw" points="" opacity="0"></polygon>
+          <g id="capx" opacity="0">
+            <line x1="-3.7" y1="-3.7" x2="3.7" y2="3.7"></line>
+            <line x1="3.7" y1="-3.7" x2="-3.7" y2="3.7"></line>
+          </g>
+        </svg>
+      </div>
+      <div class="side">
+        <span class="eval" id="eval">—</span>
+        <span class="adv" id="advtext">—</span>
+        <div class="advbar"><div class="advfill" id="advfill"></div></div>
+        <span class="lbl">best</span>
+        <span class="best" id="best">—</span>
+        <span class="meta" id="depth"></span>
+        <span class="meta" id="nodes"></span>
+        <select id="depthsel" title="depth">
+          <option value="6">d6</option>
+          <option value="8">d8</option>
+          <option value="10">d10</option>
+          <option value="12">d12</option>
+          <option value="14">d14</option>
+          <option value="16">d16</option>
+          <option value="18">d18</option>
+          <option value="20">d20</option>
+          <option value="22">d22</option>
+          <option value="24">d24</option>
+        </select>
+      </div>
+    </div>
+    <div class="pv" id="pv"></div>
+    <div class="fen" id="fen"></div>
+  </div>
+
+  <div class="tabpane hidden" id="tab-engine">
+    <div class="cfgrow"><span>providers</span>
+      <span class="chks" id="provboxes"></span>
+    </div>
+    <div class="cfgrow"><span>depth</span>
+      <select id="cfgdepth">
+        <option>6</option><option>8</option><option>10</option><option>12</option>
+        <option>14</option><option>16</option><option>18</option><option>20</option>
+        <option>22</option><option>24</option>
+      </select>
+      <span class="rr" title="vary depth: every move gets a random depth between min and max">
+        <label class="vlab"><input id="cfgdepthvar" type="checkbox"> vary</label>
+        <input id="cfgdepthmin" type="number" min="4" max="30" step="1" title="min depth">
+        <span>–</span>
+        <input id="cfgdepthmax" type="number" min="4" max="30" step="1" title="max depth">
+      </span>
+    </div>
+    <div class="cfgrow"><span>elo</span>
+      <input id="cfgelo" type="number" min="1320" max="3190" step="1">
+      <span class="rr" title="vary elo: every move gets a random elo between min and max">
+        <label class="vlab"><input id="cfgelovar" type="checkbox"> vary</label>
+        <input id="cfgelomin" type="number" min="1320" max="3190" step="1" title="min elo">
+        <span>–</span>
+        <input id="cfgelomax" type="number" min="1320" max="3190" step="1" title="max elo">
+      </span>
+    </div>
+    <label class="cfgrow"><span>hash (mb)</span>
+      <select id="cfghash">
+        <option>1</option><option>4</option><option>8</option><option>16</option>
+        <option>32</option><option>64</option><option>128</option><option>256</option>
+      </select>
+    </label>
+    <div class="cfgrow"><span>don't get mated</span>
+      <span class="chks">
+        <input id="cfgsave" type="checkbox" title="if the elo-capped move leaves you losing (or heading into mate), max strength (no elo cap) answers that move">
+      </span>
+    </div>
+    <div class="cfgrow"><span>avoid repetition draw</span>
+      <span class="chks">
+        <input id="cfgnorep" type="checkbox" title="if the best move repeats the position (3rd time = draw), pick the best alternative that does not repeat">
+      </span>
+    </div>
+    <div class="cfgrow"><span>mistake</span>
+      <span class="chks">
+        <input id="cfgmis" type="checkbox" title="enable: the provider of the turn plays a deliberate suboptimal move (2nd..4th best) with this chance">
+        <input id="cfgmisprob" type="number" min="0" max="100" step="1" title="chance in percent">
+        <span class="pct">%</span>
+      </span>
+    </div>
+    <div class="cfgrow"><span>mistake range</span>
+      <span class="rr" title="vary the mistake chance: every move draws a random chance between min and max">
+        <label class="vlab"><input id="cfgmisvar" type="checkbox" title="vary the chance every move"> vary</label>
+        <input id="cfgmissmin" type="number" min="0" max="100" step="1" title="min chance %">
+        <span>–</span>
+        <input id="cfgmissmax" type="number" min="0" max="100" step="1" title="max chance %">
+        <span class="pct">%</span>
+      </span>
+    </div>
+    <div class="cfgnote2">elo is the strength cap · providers alternate every move.</div>
+  </div>
+
+  <div class="tabpane hidden" id="tab-style">
+    <label class="cfgrow"><span>playstyle</span>
+      <select id="cfgstyle">
+        <option value="balanced">balanced</option>
+        <option value="attacker">attacker</option>
+        <option value="gambiteer">gambiteer</option>
+        <option value="solid">solid</option>
+        <option value="positional">positional</option>
+        <option value="trickster">trickster</option>
+        <option value="materialist">materialist</option>
+      </select>
+    </label>
+    <label class="cfgrow"><span>detector</span>
+      <select id="cfgstylemode">
+        <option value="off">off</option>
+        <option value="manual">manual</option>
+        <option value="suggest">suggest</option>
+        <option value="auto">auto</option>
+      </select>
+    </label>
+    <label class="cfgrow"><span>min moves</span>
+      <input id="cfgstyledwell" type="number" min="1" max="20" step="1" title="minimum moves before the detector may switch style again">
+    </label>
+    <div class="cfgrow"><span>suggestion</span><span class="sug" id="stylesug">—</span></div>
+    <button id="styleuse" type="button" class="btn" disabled>use suggestion</button>
+    <div class="cfgnote2">a style only re-ranks the engine's candidates (each style caps how
+      many cp it may lose); the detector reads the position and, in auto, switches style only
+      after min moves or a real change (material, queens, eval swing).</div>
+  </div>
+
+  <div class="tabpane hidden" id="tab-view">
+    <label class="cfgrow"><span>preview size</span>
+      <select id="cfgsize">
+        <option value="240">240px</option>
+        <option value="270">270px</option>
+        <option value="300">300px</option>
+        <option value="330">330px</option>
+        <option value="360">360px</option>
+        <option value="400">400px</option>
+        <option value="440">440px</option>
+        <option value="500">500px</option>
+      </select>
+    </label>
+    <label class="cfgrow"><span>overlay on board</span>
+      <input id="cfgattach" type="checkbox">
+    </label>
+    <div class="cfgrow"><span>marker</span>
+      <span class="chks">
+        <label><input id="cfgshowmine" type="checkbox"> mine</label>
+        <label><input id="cfgshowopp" type="checkbox"> theirs</label>
+      </span>
+    </div>
+    <div class="cfgrow"><span>realistic timing</span>
+      <span class="chks">
+        <input id="cfgreal" type="checkbox" title="delay the marker while your clock is above the limit">
+        <input id="cfglimitsec" type="number" min="1" max="600" step="5" title="limit in seconds">
+        <span class="cfgrange">s</span>
+      </span>
+    </div>
+    <div class="cfgrow"><span>marker delay (s)</span>
+      <span class="chks">
+        <input id="cfgdelaymin" type="number" min="0" max="600" step="1" title="minimum delay">
+        <span class="cfgrange">–</span>
+        <input id="cfgdelaymax" type="number" min="0" max="600" step="1" title="maximum delay">
+      </span>
+    </div>
+    <div class="cfgnote2">with "overlay on board" the mini board hides and the panel becomes
+      just the hud. realistic timing hides the marker for a random delay while your clock is
+      above the limit.</div>
+  </div>
+</body>
+<script src="shared.js"></script>
+<script src="styles.js"></script>
+<script src="providers.js"></script>
+<script src="panel.js"></script>
+</html>

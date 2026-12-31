@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>blob worker probe (coep page)</title>
+<script>
+window.R = { log: [], done: false };
+const ROOT = location.origin + '/extension/engine/';
+const ENGINES = [
+  ['sf19-lite-single', 'stockfish-19-lite-single.js', 'stockfish-19-lite-single.wasm'],
+  ['sf19-asm', 'stockfish-19-asm.js', null],
+  ['fairy', 'fairy-single/fairy-stockfish.js', 'fairy-single/fairy-stockfish.wasm'],
+  ['sf19-mt', 'sf19-lite-mt/stockfish-19-lite.js', 'sf19-lite-mt/stockfish-19-lite.wasm'],
+];
+
+async function runOne(name, js, wasm) {
+  return new Promise((resolve) => {
+    const t0 = Date.now();
+    let settled = false;
+    const fin = (ok, info) => {
+      if (settled) return; settled = true;
+      window.R.log.push(name + ' ' + (ok ? 'ok' : 'fail') + ' ' + (Date.now() - t0) + 'ms ' + (info || ''));
+      try { w.terminate(); } catch (e) {}
+      resolve();
+    };
+    let w;
+    fetch(ROOT + js).then((r) => r.text()).then((txt) => {
+      const blobUrl = URL.createObjectURL(new Blob([txt], { type: 'text/javascript' }));
+      const url = wasm ? blobUrl + '#' + encodeURIComponent(ROOT + wasm) : blobUrl;
+      w = new Worker(url);
+      w.onerror = (ev) => fin(false, 'err ' + (ev.message || 'load'));
+      w.onmessage = (ev) => {
+        const d = ev.data; const line = typeof d === 'string' ? d : (d && (d.line || d.data)) || '';
+        if (/^uciok/m.test(line)) fin(true, 'uciok');
+      };
+      w.postMessage('uci');
+      setTimeout(() => fin(false, 'timeout'), 25000);
+    }).catch((e) => fin(false, 'fetch ' + e.message));
+  });
+}
+
+(async () => {
+  for (const [name, js, wasm] of ENGINES) await runOne(name, js, wasm);
+  window.R.done = true;
+})();
+</script>

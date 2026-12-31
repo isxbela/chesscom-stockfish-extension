@@ -1,0 +1,69 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>fake chess.com board</title>
+<style>
+  body { font-family: sans-serif; }
+  wc-chess-board { display: block; width: 320px; height: 320px; position: relative; }
+  .piece { position: absolute; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+           font-size: 30px; line-height: 1; pointer-events: none; }
+  .piece.wp::after, .piece.wr::after, .piece.wn::after, .piece.wb::after, .piece.wq::after, .piece.wk::after { content: "♙"; }
+  .piece.bp::after, .piece.br::after, .piece.bn::after, .piece.bb::after, .piece.bq::after, .piece.bk::after { content: "♟"; }
+  .piece.wp::after, .piece.wr::after, .piece.wn::after, .piece.wb::after, .piece.wq::after, .piece.wk::after { color: #f4ead8; text-shadow: 0 0 2px #000; }
+  .piece.bp::after, .piece.br::after, .piece.bn::after, .piece.bb::after, .piece.bq::after, .piece.bk::after { color: #1b1b1b; }
+</style>
+</head>
+<body>
+<h3>fake board (same dom as chess.com)</h3>
+<wc-chess-board class="board" id="board">
+  <!-- black -->
+  <div class="piece br square-18"></div>
+  <div class="piece bn square-28"></div>
+  <div class="piece bb square-38"></div>
+  <div class="piece bq square-48"></div>
+  <div class="piece bk square-58"></div>
+  <div class="piece bb square-68"></div>
+  <div class="piece bn square-78"></div>
+  <div class="piece br square-88"></div>
+  <div class="piece bp square-17"></div>
+  <div class="piece bp square-27"></div>
+  <div class="piece bp square-37"></div>
+  <div class="piece bp square-47"></div>
+  <div class="piece bp square-57"></div>
+  <div class="piece bp square-67"></div>
+  <div class="piece bp square-77"></div>
+  <div class="piece bp square-87"></div>
+  <!-- white -->
+  <div class="piece wp square-12"></div>
+  <div class="piece wp square-22"></div>
+  <div class="piece wp square-32"></div>
+  <div class="piece wp square-42"></div>
+  <div class="piece wp square-52"></div>
+  <div class="piece wp square-62"></div>
+  <div class="piece wp square-72"></div>
+  <div class="piece wp square-82"></div>
+  <div class="piece wr square-11"></div>
+  <div class="piece wn square-21"></div>
+  <div class="piece wb square-31"></div>
+  <div class="piece wq square-41"></div>
+  <div class="piece wk square-51"></div>
+  <div class="piece wb square-61"></div>
+  <div class="piece wn square-71"></div>
+  <div class="piece wr square-81"></div>
+</wc-chess-board>
+<div class="clock-component clock-player-turn clock-white">10:00</div>
+<script>
+  // place pieces the way chess.com does (left/top per square-fr)
+  function layout() {
+    document.querySelectorAll('wc-chess-board .piece').forEach(function (el) {
+      const m = /square-(\d)(\d)/.exec(el.className);
+      if (!m) return;
+      const f = +m[1], r = +m[2];
+      el.style.left = ((f - 1) * 40) + 'px';
+      el.style.top = ((8 - r) * 40) + 'px';
+    });
+  }
+  layout();
+  new MutationObserver(layout).observe(document.getElementById('board'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+</script>
+</body>
+</html>

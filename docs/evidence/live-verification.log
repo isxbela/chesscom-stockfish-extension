@@ -1,0 +1,17 @@
+extension as published in this repository, loaded unpacked (chrome 145 headless) on a
+chess.com guest game, 2026-12-31 — defaults: all four providers checked, depth vary 8–12,
+elo vary 1500–2500:
+
+paired | we play white
+panel: {'fen': 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', 'best': 'e2e4', 'turn': 'your turn', 'depth': 'depth 12', 'provtitle': 'stockfish 19 lite (wasm)', 'eval': '+0.18'}
+overlay dbg: best e2e4 on=true op=1
+dbg2: t0.0 new sf lite url | t0.0 fetch[sf19-lite:200/text/javascript] | t0.6 uciok | t9.0 pos mine=1 | t11.1 bestmove d2d4 ponder e7e6
+(note: the raw bestmove was d2d4; the marker shows e2e4 because the default style attacker
+re-ranks the multipv candidates.)
+
+(full data-sfdbg2 ring)
+t0.0 new sf lite url ext=ikmkgi fetch[sf19-lite:pending] ready=0 busy=0 prov=sf19-lite best=- werr=0 bad= load=1 mode=play pending=0
+t0.0 fetch sf19-lite ext=ikmkgi fetch[sf19-lite:200/text/javascript] ready=0 busy=0 prov=sf19-lite best=- werr=0 bad= load=1 mode=play pending=0
+t0.6 uciok ext=ikmkgi fetch[sf19-lite:200/text/javascript] ready=1 busy=0 prov=sf19-lite best=- werr=0 bad= load=0 mode=play pending=0
+t9.0 pos mine=1 ext=ikmkgi fetch[sf19-lite:200/text/javascript] ready=1 busy=0 prov=sf19-lite best=- werr=0 bad= load=0 mode=play pending=0  ~~
+t11.1 bestmove d2d4 ponder e7e6 ext=ikmkgi fetch[sf19-lite:200/text/javascript] ready=1 busy=0 prov=sf19-lite best=- werr=0 bad= load=0 mode=play pending=0

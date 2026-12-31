@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "chess.com position -> stockfish (wasm)",
+  "version": "1.6.0",
+  "description": "reads the chess.com board position and suggests moves with stockfish / fairy-stockfish (wasm) running inside the extension.",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.chess.com/*"
+      ],
+      "js": [
+        "shared.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "panel.html"
+      ],
+      "matches": [
+        "https://www.chess.com/*"
+      ]
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self';"
+  }
+}

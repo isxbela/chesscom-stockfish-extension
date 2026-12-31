@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>chess vs Stockfish 19</title>
+<style>
+  :root{
+    --bg:#12100d; --panel:#1b1814; --line:#2c2620; --text:#e8e0d0; --muted:#9a8f7d;
+    --light:#e6d6b8; --dark:#87664a; --accent:#d4a24c; --sel:#f3c55c55; --tgt:#2c201066;
+    --sq:min(62px, 10.2vmin);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .wrap{max-width:1000px;margin:0 auto;padding:20px 16px 40px}
+  header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  h1{font-size:18px;font-weight:600;letter-spacing:.02em;margin:0}
+  h1 span{color:var(--muted);font-weight:400}
+  #status{font-size:13px;color:var(--muted);min-height:1.2em}
+  #status.over{color:var(--accent)}
+  main{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
+  .board{display:grid;grid-template-columns:repeat(8,var(--sq));grid-template-rows:repeat(8,var(--sq));
+    border:2px solid var(--line);border-radius:4px;overflow:hidden;user-select:none}
+  .sq{position:relative;display:flex;align-items:center;justify-content:center;
+    font-size:calc(var(--sq)*.78);line-height:1;cursor:pointer}
+  .sq.light{background:var(--light)}
+  .sq.dark{background:var(--dark)}
+  .sq.sel::after{content:"";position:absolute;inset:0;background:var(--sel)}
+  .sq.tgt::before{content:"";position:absolute;width:26%;height:26%;border-radius:50%;
+    background:#1c140b66;z-index:1}
+  .sq.occ.tgt::before{width:78%;height:78%;background:transparent;border:4px solid #1c140b66;border-radius:50%}
+  .sq.last{box-shadow:inset 0 0 0 999px #d4a24c26}
+  .sq.chk{box-shadow:inset 0 0 0 999px #c0392b55}
+  .pc{position:relative;z-index:2;pointer-events:none}
+  .pc.w{color:#f7efe0;text-shadow:0 1px 0 #00000080,0 0 2px #00000060}
+  .pc.b{color:#231d16;text-shadow:0 1px 0 #ffffff40}
+  aside{flex:1;min-width:250px;max-width:340px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px}
+  .row{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+  label{font-size:12px;color:var(--muted)}
+  select,button{font:inherit;font-size:13px;background:#241f19;color:var(--text);
+    border:1px solid var(--line);border-radius:4px;padding:6px 9px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button.primary{border-color:var(--accent);color:var(--accent)}
+  .hist{margin-top:12px;font-size:13px;line-height:1.7;color:var(--muted);
+    max-height:38vh;overflow:auto;white-space:pre-wrap}
+  .hist b{color:var(--text);font-weight:600}
+  .hint{font-size:11px;color:#6d6456;margin-top:10px;line-height:1.5}
+  #promo{position:fixed;inset:0;background:#00000090;display:flex;align-items:center;justify-content:center;z-index:10}
+  #promo.hidden{display:none}
+  #promo .box{background:var(--panel);border:1px solid var(--accent);border-radius:6px;padding:16px;display:flex;gap:10px}
+  #promo .box span{font-size:11px;color:var(--muted);align-self:center}
+  #promo button{font-size:26px;width:48px;height:48px;display:flex;align-items:center;justify-content:center}
+  @media (max-width:640px){ .wrap{padding:12px 10px 30px} :root{--sq:min(44px, 11.6vw)} aside{max-width:none;width:100%} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>chess <span>vs Stockfish 19</span></h1>
+    <div id="status"></div>
+  </header>
+  <main>
+    <div>
+      <div id="board" class="board"></div>
+    </div>
+    <aside>
+      <div class="panel">
+        <div class="row">
+          <label for="elo">elo</label>
+          <select id="elo">
+            <option>1320</option><option>1400</option><option>1500</option>
+            <option selected>1700</option><option>1900</option><option>2100</option>
+            <option>2400</option><option>2700</option><option>3000</option>
+          </select>
+          <label for="color">side</label>
+          <select id="color">
+            <option value="w">white</option>
+            <option value="b">black</option>
+          </select>
+        </div>
+        <div class="row">
+          <button id="new" class="primary">new game</button>
+          <button id="undo">undo</button>
+        </div>
+        <div class="hist" id="hist"></div>
+        <div class="hint">click a piece, then the destination square. promotion opens a picker.</div>
+      </div>
+    </aside>
+  </main>
+</div>
+<div id="promo" class="hidden"><div class="box"><span>promote</span>
+  <button data-p="q">♕</button><button data-p="r">♖</button>
+  <button data-p="b">♗</button><button data-p="n">♘</button></div></div>
+<script>
+const GLYPH = {k:'♚', q:'♛', r:'♜', b:'♝', n:'♞', p:'♟'};
+const FILES = 'abcdefgh';
+let state = null, selected = null, targets = [], busy = false, pendingPromo = null;
+
+const $ = id => document.getElementById(id);
+const boardEl = $('board');
+
+function parseFen(fen){
+  const rows = fen.split(' ')[0].split('/');
+  const map = {};
+  rows.forEach((row, r) => {
+    let f = 0;
+    for (const ch of row){
+      if (/\d/.test(ch)) { f += +ch; continue; }
+      map[FILES[f] + (8 - r)] = {type: ch.toLowerCase(), color: ch === ch.toUpperCase() ? 'w' : 'b'};
+      f++;
+    }
+  });
+  return map;
+}
+
+function gameOverText(st){
+  if (!st.status.over) return null;
+  const r = st.status.result;
+  const why = st.status.reason || '';
+  return `over — ${r} (${why.toLowerCase().replace(/_/g,' ')})`;
+}
+
+function render(){
+  if (!state) return;
+  const pieces = parseFen(state.fen);
+  const order = [];
+  for (let r = 7; r >= 0; r--) for (let f = 0; f < 8; f++) order.push(FILES[f] + (r + 1));
+  if (state.player === 'b') order.reverse();
+
+  boardEl.innerHTML = '';
+  for (const sq of order){
+    const d = document.createElement('div');
+    const file = sq.charCodeAt(0) - 97, rank = +sq[1];
+    d.className = 'sq ' + (((file + rank) % 2) ? 'light' : 'dark');
+    d.dataset.sq = sq;
+    if (state.last_move && (state.last_move.slice(0,2) === sq || state.last_move.slice(2,4) === sq)) d.classList.add('last');
+    if (selected === sq) d.classList.add('sel');
+    if (targets.includes(sq)) d.classList.add('tgt');
+    const p = pieces[sq];
+    if (p){
+      d.classList.add('occ');
+      const span = document.createElement('span');
+      span.className = 'pc ' + p.color;
+      span.textContent = GLYPH[p.type];
+      d.appendChild(span);
+      if (p.color === state.turn && p.type === 'k' && state.status.check) d.classList.add('chk');
+    }
+    boardEl.appendChild(d);
+  }
+  const st = $('status');
+  const over = gameOverText(state);
+  st.className = over ? 'over' : '';
+  st.textContent = over ? over : (state.turn === state.player ? 'your turn' : 'engine thinking…');
+  renderHistory();
+}
+
+function renderHistory(){
+  const h = state.history || [];
+  let out = '';
+  for (let i = 0; i < h.length; i += 2){
+    const n = i / 2 + 1;
+    out += `<b>${n}.</b> ${h[i]} ` + (h[i+1] ? `… ${h[i+1]}\n` : '');
+  }
+  const el = $('hist');
+  el.innerHTML = out || '<span>no moves</span>';
+  el.scrollTop = el.scrollHeight;
+}
+
+async function post(path, body){
+  const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(body || {})});
+  return r.json();
+}
+
+async function refresh(){
+  state = await (await fetch('/api/state', {cache:'no-store'})).json();
+  render();
+}
+
+async function newGame(){
+  busy = true;
+  state = await post('/api/new', {elo: +$('elo').value, color: $('color').value});
+  selected = null; targets = []; busy = false;
+  render();
+}
+
+async function undo(){
+  if (busy) return;
+  busy = true;
+  state = await post('/api/undo', {});
+  selected = null; targets = []; busy = false;
+  render();
+}
+
+async function sendMove(uci){
+  busy = true; selected = null; targets = [];
+  render();
+  $('status').textContent = 'engine thinking…';
+  const res = await post('/api/move', {uci});
+  busy = false;
+  if (res.error){ alert(res.error); await refresh(); return; }
+  state = res;
+  render();
+}
+
+function onSquare(sq){
+  if (busy || !state || state.status.over) return;
+  if (state.turn !== state.player) return;
+  if (selected && targets.includes(sq)){
+    const cands = state.legal.filter(u => u.slice(0,2) === selected && u.slice(2,4) === sq);
+    if (cands.length > 1){
+      pendingPromo = {from: selected, to: sq};
+      $('promo').classList.remove('hidden');
+      return;
+    }
+    if (cands.length === 1) sendMove(cands[0]);
+    return;
+  }
+  const pieces = parseFen(state.fen);
+  const p = pieces[sq];
+  if (p && p.color === state.player){
+    selected = sq;
+    targets = state.legal.filter(u => u.slice(0,2) === sq).map(u => u.slice(2,4));
+  } else {
+    selected = null; targets = [];
+  }
+  render();
+}
+
+boardEl.addEventListener('click', e => {
+  const el = e.target.closest('.sq');
+  if (el) onSquare(el.dataset.sq);
+});
+
+$('promo').addEventListener('click', e => {
+  const b = e.target.closest('button[data-p]');
+  if (!b || !pendingPromo) return;
+  const {from, to} = pendingPromo;
+  pendingPromo = null;
+  $('promo').classList.add('hidden');
+  sendMove(from + to + b.dataset.p);
+});
+
+$('new').addEventListener('click', newGame);
+$('undo').addEventListener('click', undo);
+
+refresh();
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>uci options probe (blob workers)</title>
+<pre id="out">running…</pre>
+<script>
+// loads every bundled engine through a blob worker (works under coep) and asks for 'uci';
+// collects the advertised option names. read window.R via the devtools/automation.
+window.R = { done: false, engines: {} };
+const ROOT = location.origin + '/extension/engine/';
+const ENGINES = [
+  ['sf19-lite', 'stockfish-19-lite-single.js', 'stockfish-19-lite-single.wasm'],
+  ['sf19-asm', 'stockfish-19-asm.js', null],
+  ['fairy', 'fairy-single/fairy-stockfish.js', 'fairy-single/fairy-stockfish.wasm'],
+  ['sf19-mt', 'sf19-lite-mt/stockfish-19-lite.js', 'sf19-lite-mt/stockfish-19-lite.wasm'],
+];
+
+function runOne(name, js, wasm) {
+  return new Promise((resolve) => {
+    const t0 = Date.now();
+    let w, settled = false;
+    const lines = [];
+    const fin = (info) => {
+      if (settled) return; settled = true;
+      const opts = {};
+      for (const l of lines) {
+        const m = /^option name (.+?) type (\S+)(.*)$/.exec(l);
+        if (m) opts[m[1]] = (m[3].match(/default (\S+)/) || [])[1] || true;
+      }
+      window.R.engines[name] = { ms: Date.now() - t0, options: opts, info };
+      try { w.terminate(); } catch (e) {}
+      resolve();
+    };
+    fetch(ROOT + js).then((r) => r.text()).then((txt) => {
+      const blob = URL.createObjectURL(new Blob([txt], { type: 'text/javascript' }));
+      w = new Worker(wasm ? blob + '#' + encodeURIComponent(ROOT + wasm) : blob);
+      w.onerror = (ev) => fin('err ' + ((ev && ev.message) || 'load'));
+      w.onmessage = (ev) => {
+        const d = ev.data;
+        const line = typeof d === 'string' ? d : ((d && (d.line || d.data)) || '');
+        lines.push(line);
+        if (/^uciok/.test(line)) fin('ok');
+      };
+      w.postMessage('uci');
+      setTimeout(() => fin('timeout'), 20000);
+    }).catch((e) => fin('fetch ' + e.message));
+  });
+}
+
+(async () => {
+  for (const [name, js, wasm] of ENGINES) await runOne(name, js, wasm);
+  window.R.done = true;
+  document.getElementById('out').textContent = JSON.stringify(window.R, null, 1);
+})();
+</script>
